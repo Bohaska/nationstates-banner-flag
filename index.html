@@ -61,8 +61,9 @@
       <p class="hint">Drag the card preview to move the artwork. At 100%, the image fills the card.</p>
       <div class="row">
         <label>Rarity tint<br>
-          <select id="rarity" aria-describedby="rarity-hint">
-            <option value="">Legendary</option>
+          <select id="rarity" aria-describedby="rarity-hint" autocomplete="off" required>
+            <option value="" selected disabled>Select rarity</option>
+            <option value="legendary">Legendary</option>
             <option value="#636363">Common</option>
             <option value="#3C9F27">Uncommon</option>
             <option value="#2BADD4">Rare</option>
@@ -76,7 +77,7 @@
         </div>
         <label><input id="template" type="checkbox" checked> Show template</label>
       </div>
-      <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity for an accurate preview.</p>
+      <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity to preview the tint and enable downloads.</p>
     </fieldset>
 
     <div class="previews">
@@ -162,8 +163,10 @@
 
     function render() {
       const strength = tintStrength.valueAsNumber / 100;
-      tintStrength.disabled = !rarity.value;
+      const color = rarity.value === 'legendary' ? '' : rarity.value;
+      tintStrength.disabled = !color;
       tintPercent.value = `${tintStrength.value}%`;
+      updateDownloads();
       bannerContext.clearRect(0, 0, banner.width, banner.height);
       flagContext.clearRect(0, 0, flag.width, flag.height);
       cardContext.clearRect(0, 0, card.width, card.height);
@@ -182,9 +185,9 @@
           0, 0, flag.width, flag.height);
         cardContext.drawImage(banner, cardLeft, 0, card.width, card.height, 0, 0, card.width, card.height);
 
-        if (rarity.value) {
-          tint(cardContext, rarity.value, 1);
-          if (strength > 0) tint(flagContext, rarity.value, strength);
+        if (color) {
+          tint(cardContext, color, 1);
+          if (strength > 0) tint(flagContext, color, strength);
         }
         cardContext.clearRect(flagLeft, flagTop, flag.width, flag.height);
         cardContext.drawImage(flag, flagLeft, flagTop);
@@ -202,10 +205,15 @@
       render();
     }
 
+    function updateDownloads() {
+      const disabled = placement.disabled || !rarity.validity.valid;
+      saveFlag.disabled = disabled;
+      saveBanner.disabled = disabled;
+    }
+
     function setReady(ready) {
       placement.disabled = !ready;
-      saveFlag.disabled = !ready;
-      saveBanner.disabled = !ready;
+      updateDownloads();
       card.classList.toggle('ready', ready);
     }
 
