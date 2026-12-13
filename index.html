@@ -73,7 +73,7 @@
           <input id="tint-strength" type="range" min="0" max="100" value="0" disabled>
         </div>
         <div>
-          <label for="flag-edge-fade">Flag edge fade <output id="edge-fade-width" for="flag-edge-fade">0 px</output></label>
+          <label for="flag-edge-fade">Flag side fade <output id="edge-fade-width" for="flag-edge-fade">0 px</output></label>
           <input id="flag-edge-fade" type="range" min="0" max="120" value="0" disabled>
         </div>
         <div>
@@ -159,14 +159,14 @@
       const colors = pixels.data;
       const background = cardContext.getImageData(flagLeft, flagTop, width, height).data;
 
-      for (let y = 0; y < height; y++) {
-        const verticalDistance = Math.min(y, height - 1 - y);
-        for (let x = 0; x < width; x++) {
-          const distance = Math.min(verticalDistance, x, width - 1 - x);
-          if (distance >= fadeWidth) continue;
-          // Smooth the transition from a full match at the edge to the flag's own tint.
-          const position = distance / fadeWidth;
-          const weight = 1 - position * position * (3 - 2 * position);
+      // The template's black bars span the top and bottom seams.
+      for (let x = 0; x < width; x++) {
+        const distance = Math.min(x, width - 1 - x);
+        if (distance >= fadeWidth) continue;
+        // Smooth the transition from a full match at the edge to the flag's own tint.
+        const position = distance / fadeWidth;
+        const weight = 1 - position * position * (3 - 2 * position);
+        for (let y = 0; y < height; y++) {
           const i = (y * width + x) * 4;
           colors[i] += (background[i] - colors[i]) * weight;
           colors[i + 1] += (background[i + 1] - colors[i + 1]) * weight;
