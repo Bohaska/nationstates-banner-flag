@@ -59,6 +59,7 @@
         <label>Horizontal offset (px)<br><input id="offset-x" type="number" value="0"></label>
         <label>Vertical offset (px)<br><input id="offset-y" type="number" value="0"></label>
         <button id="reset" type="button">Reset placement</button>
+        <label><input id="template" type="checkbox" checked> Show template</label>
       </div>
       <p class="hint">Drag the card preview to move the artwork. At 100%, the image fills the card.</p>
       <div class="row">
@@ -72,10 +73,13 @@
           <input id="tint-strength" type="range" min="0" max="100" value="0" disabled>
         </div>
         <div>
+          <label for="flag-edge-fade">Flag edge fade <output id="edge-fade-width" for="flag-edge-fade">0 px</output></label>
+          <input id="flag-edge-fade" type="range" min="0" max="120" value="0" disabled>
+        </div>
+        <div>
           <label for="banner-compensation">Banner tint compensation <output id="compensation-percent" for="banner-compensation">0%</output></label>
           <input id="banner-compensation" type="range" min="0" max="100" value="0" disabled>
         </div>
-        <label><input id="template" type="checkbox" checked> Show template</label>
       </div>
       <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity for an accurate preview. <a href="./spectrum.html">Compare the rarity tints</a>.</p>
     </fieldset>
@@ -125,6 +129,8 @@
     }
     const tintStrength = byId('tint-strength');
     const tintPercent = byId('tint-percent');
+    const flagEdgeFade = byId('flag-edge-fade');
+    const edgeFadeWidth = byId('edge-fade-width');
     const bannerCompensation = byId('banner-compensation');
     const compensationPercent = byId('compensation-percent');
     const showTemplate = byId('template');
@@ -147,13 +153,39 @@
     let loadVersion = 0;
     let drag;
 
+    function blendFlagEdges(fadeWidth) {
+      const { width, height } = flag;
+      const pixels = flagContext.getImageData(0, 0, width, height);
+      const colors = pixels.data;
+      const background = cardContext.getImageData(flagLeft, flagTop, width, height).data;
+
+      for (let y = 0; y < height; y++) {
+        const verticalDistance = Math.min(y, height - 1 - y);
+        for (let x = 0; x < width; x++) {
+          const distance = Math.min(verticalDistance, x, width - 1 - x);
+          if (distance >= fadeWidth) continue;
+          // Smooth the transition from a full match at the edge to the flag's own tint.
+          const position = distance / fadeWidth;
+          const weight = 1 - position * position * (3 - 2 * position);
+          const i = (y * width + x) * 4;
+          colors[i] += (background[i] - colors[i]) * weight;
+          colors[i + 1] += (background[i + 1] - colors[i + 1]) * weight;
+          colors[i + 2] += (background[i + 2] - colors[i + 2]) * weight;
+        }
+      }
+      flagContext.putImageData(pixels, 0, 0);
+    }
+
     function render() {
       const flagStrength = tintStrength.valueAsNumber / 100;
+      const fadeWidth = flagEdgeFade.valueAsNumber;
       const bannerStrength = bannerCompensation.valueAsNumber / 100;
       const tintProfile = RarityColors.profileFor(rarity.value);
       tintStrength.disabled = !tintProfile;
+      flagEdgeFade.disabled = !tintProfile;
       bannerCompensation.disabled = !tintProfile;
       tintPercent.value = `${tintStrength.value}%`;
+      edgeFadeWidth.value = `${fadeWidth} px`;
       compensationPercent.value = `${bannerCompensation.value}%`;
       updateDownloads();
       bannerContext.clearRect(0, 0, banner.width, banner.height);
@@ -180,6 +212,7 @@
         if (tintProfile) {
           RarityColors.tint(cardContext, tintProfile, 1);
           if (flagStrength > 0) RarityColors.tint(flagContext, tintProfile, flagStrength);
+          if (fadeWidth > 0) blendFlagEdges(fadeWidth);
         }
         cardContext.clearRect(flagLeft, flagTop, flag.width, flag.height);
         cardContext.drawImage(flag, flagLeft, flagTop);
