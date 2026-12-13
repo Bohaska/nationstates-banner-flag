@@ -65,12 +65,6 @@
         <label>Rarity tint<br>
           <select id="rarity" aria-describedby="rarity-hint" autocomplete="off" required>
             <option value="" selected disabled>Select rarity</option>
-            <option value="legendary">Legendary</option>
-            <option value="#636363">Common</option>
-            <option value="#3C9F27">Uncommon</option>
-            <option value="#2BADD4">Rare</option>
-            <option value="#F47CF4">Ultra Rare</option>
-            <option value="#F0A680">Epic</option>
           </select>
         </label>
         <div>
@@ -83,7 +77,7 @@
         </div>
         <label><input id="template" type="checkbox" checked> Show template</label>
       </div>
-      <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity for an accurate preview.</p>
+      <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity for an accurate preview. <a href="./spectrum.html">Compare the rarity tints</a>.</p>
     </fieldset>
 
     <div class="previews">
@@ -116,6 +110,7 @@
     </footer>
   </main>
 
+  <script src="./rarity-colors.js"></script>
   <script>
     const byId = (id) => document.getElementById(id);
     const artwork = byId('artwork');
@@ -125,6 +120,9 @@
     const offsetX = byId('offset-x');
     const offsetY = byId('offset-y');
     const rarity = byId('rarity');
+    for (const { name, value } of RarityColors.options) {
+      rarity.add(new Option(name, value));
+    }
     const tintStrength = byId('tint-strength');
     const tintPercent = byId('tint-percent');
     const bannerCompensation = byId('banner-compensation');
@@ -149,70 +147,12 @@
     let loadVersion = 0;
     let drag;
 
-    function rarityTint(color) {
-      const rgb = Number.parseInt(color.slice(1), 16);
-      return {
-        red: (rgb >> 16) / 255,
-        green: ((rgb >> 8) & 255) / 255,
-        blue: (rgb & 255) / 255,
-        grayscale: color === '#636363',
-      };
-    }
-
-    function luminosity(red, green, blue) {
-      // Neutral Saturation blend uses the base pixel's luminosity.
-      return .30 * red + .59 * green + .11 * blue;
-    }
-
-    function tint(context, { red, green, blue, grayscale }, strength) {
-      const { width, height } = context.canvas;
-      const pixels = context.getImageData(0, 0, width, height);
-      const data = pixels.data;
-
-      for (let i = 0; i < data.length; i += 4) {
-        if (grayscale) {
-          const tintedGray = luminosity(data[i], data[i + 1], data[i + 2]) * red;
-          data[i] += (tintedGray - data[i]) * strength;
-          data[i + 1] += (tintedGray - data[i + 1]) * strength;
-          data[i + 2] += (tintedGray - data[i + 2]) * strength;
-        } else {
-          data[i] *= 1 + (red - 1) * strength;
-          data[i + 1] *= 1 + (green - 1) * strength;
-          data[i + 2] *= 1 + (blue - 1) * strength;
-        }
-      }
-      context.putImageData(pixels, 0, 0);
-    }
-
-    function compensateBanner({ red, green, blue, grayscale }, strength) {
-      const pixels = bannerContext.getImageData(0, 0, banner.width, banner.height);
-      const data = pixels.data;
-
-      for (let i = 0; i < data.length; i += 4) {
-        if (grayscale) {
-          const gray = luminosity(data[i], data[i + 1], data[i + 2]);
-          if (gray >= 255) continue;
-          // Moving toward white raises luminosity without clipping one channel early.
-          const lift = (Math.min(255, gray / red) - gray) / (255 - gray) * strength;
-          data[i] += (255 - data[i]) * lift;
-          data[i + 1] += (255 - data[i + 1]) * lift;
-          data[i + 2] += (255 - data[i + 2]) * lift;
-        } else {
-          data[i] += (Math.min(255, data[i] / red) - data[i]) * strength;
-          data[i + 1] += (Math.min(255, data[i + 1] / green) - data[i + 1]) * strength;
-          data[i + 2] += (Math.min(255, data[i + 2] / blue) - data[i + 2]) * strength;
-        }
-      }
-      bannerContext.putImageData(pixels, 0, 0);
-    }
-
     function render() {
       const flagStrength = tintStrength.valueAsNumber / 100;
       const bannerStrength = bannerCompensation.valueAsNumber / 100;
-      const color = rarity.value === 'legendary' ? '' : rarity.value;
-      const tintProfile = color ? rarityTint(color) : null;
-      tintStrength.disabled = !color;
-      bannerCompensation.disabled = !color;
+      const tintProfile = RarityColors.profileFor(rarity.value);
+      tintStrength.disabled = !tintProfile;
+      bannerCompensation.disabled = !tintProfile;
       tintPercent.value = `${tintStrength.value}%`;
       compensationPercent.value = `${bannerCompensation.value}%`;
       updateDownloads();
@@ -232,12 +172,14 @@
         bannerContext.drawImage(sourceImage, x, y, width, height);
         flagContext.drawImage(banner, cardLeft + flagLeft, flagTop, flag.width, flag.height,
           0, 0, flag.width, flag.height);
-        if (tintProfile && bannerStrength > 0) compensateBanner(tintProfile, bannerStrength);
+        if (tintProfile && bannerStrength > 0) {
+          RarityColors.compensate(bannerContext, tintProfile, bannerStrength);
+        }
         cardContext.drawImage(banner, cardLeft, 0, card.width, card.height, 0, 0, card.width, card.height);
 
         if (tintProfile) {
-          tint(cardContext, tintProfile, 1);
-          if (flagStrength > 0) tint(flagContext, tintProfile, flagStrength);
+          RarityColors.tint(cardContext, tintProfile, 1);
+          if (flagStrength > 0) RarityColors.tint(flagContext, tintProfile, flagStrength);
         }
         cardContext.clearRect(flagLeft, flagTop, flag.width, flag.height);
         cardContext.drawImage(flag, flagLeft, flagTop);

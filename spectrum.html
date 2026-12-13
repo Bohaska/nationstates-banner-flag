@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rarity Tint Spectrum</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 1.5rem auto;
+      width: min(100% - 2rem, 62rem);
+      background: #fff;
+      color: #222;
+      font: 1rem/1.45 system-ui, sans-serif;
+    }
+    h1 { margin: .5rem 0; font-size: 1.6rem; }
+    p { margin: .5rem 0 1rem; }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    col:first-child { width: 7rem; }
+    th, td { padding: .4rem; text-align: left; }
+    th[scope="col"] { vertical-align: bottom; }
+    th:first-child, td:first-child { padding-left: 0; }
+    th:last-child, td:last-child { padding-right: 0; }
+    tbody th { overflow-wrap: anywhere; }
+    tbody tr { border-top: 1px solid #ddd; }
+    th small { display: block; color: #555; font-weight: normal; }
+    canvas {
+      display: block;
+      width: 100%;
+      height: clamp(3rem, 9vw, 5rem);
+      border: 1px solid #aaa;
+    }
+    @media (max-width: 37rem) {
+      table { font-size: .8rem; }
+      col:first-child { width: 4.1rem; }
+      th, td { padding: .25rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="./index.html">Back to the banner and flag tool</a>
+    <h1>Rarity Tint Spectrum</h1>
+    <p>Each strip runs through the same hues, from white at the top to black at the bottom. The last column shows the card colors after applying 100% countertint to the banner and then applying the rarity tint.</p>
+    <table aria-label="Original and rendered colors by rarity">
+      <colgroup><col><col><col><col></colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Rarity</th>
+          <th scope="col">Original</th>
+          <th scope="col">Tinted</th>
+          <th scope="col">After 100% countertint</th>
+        </tr>
+      </thead>
+      <tbody id="spectra"></tbody>
+    </table>
+    <p>Very bright colors can still look darker after countertint. Common can recover brightness but stays grayscale.</p>
+  </main>
+  <script src="./rarity-colors.js"></script>
+  <script>
+    const spectrum = document.createElement('canvas');
+    spectrum.width = 301;
+    spectrum.height = 81;
+    const { width, height } = spectrum;
+    const context = spectrum.getContext('2d');
+    const hues = [
+      [255, 0, 0], [255, 255, 0], [0, 255, 0], [0, 255, 255],
+      [0, 0, 255], [255, 0, 255], [255, 0, 0],
+    ];
+    const pixels = context.createImageData(width, height);
+    for (let x = 0; x < width; x++) {
+      const hue = x * (hues.length - 1) / (width - 1);
+      const stop = Math.min(Math.floor(hue), hues.length - 2);
+      const [red, green, blue] = hues[stop].map((channel, i) =>
+        channel + (hues[stop + 1][i] - channel) * (hue - stop));
+
+      for (let y = 0; y < height; y++) {
+        const lightness = 1 - 2 * y / (height - 1);
+        const colorWeight = 1 - Math.abs(lightness);
+        const white = 255 * Math.max(0, lightness);
+        const pixel = (y * width + x) * 4;
+        pixels.data[pixel] = red * colorWeight + white;
+        pixels.data[pixel + 1] = green * colorWeight + white;
+        pixels.data[pixel + 2] = blue * colorWeight + white;
+        pixels.data[pixel + 3] = 255;
+      }
+    }
+    context.putImageData(pixels, 0, 0);
+
+    const spectra = document.getElementById('spectra');
+    for (const { name, value } of RarityColors.options) {
+      const tintProfile = RarityColors.profileFor(value);
+      const row = spectra.insertRow();
+      const heading = document.createElement('th');
+      heading.scope = 'row';
+      heading.textContent = name;
+      const color = document.createElement('small');
+      color.textContent = tintProfile ? value : 'No tint';
+      heading.append(color);
+      row.append(heading);
+
+      const stages = ['Original', 'Tinted', 'After 100% countertint'];
+      for (const [index, label] of stages.entries()) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', `${name} · ${label}`);
+        row.insertCell().append(canvas);
+
+        const preview = canvas.getContext('2d', { willReadFrequently: true });
+        preview.drawImage(spectrum, 0, 0);
+        if (!tintProfile || index === 0) continue;
+        if (index === 2) RarityColors.compensate(preview, tintProfile, 1);
+        RarityColors.tint(preview, tintProfile, 1);
+      }
+    }
+  </script>
+</body>
+</html>
