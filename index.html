@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Season 5 Banner and Flag</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 1.5rem auto;
+      width: min(100% - 2rem, 53rem);
+      background: #fff;
+      color: #222;
+      font: 1rem/1.45 system-ui, sans-serif;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    h2 { margin: 0 0 .4rem; font-size: 1rem; }
+    p { margin: .5rem 0 1rem; }
+    label { display: block; }
+    input, select, button { font: inherit; }
+    input[type="file"] { max-width: 100%; }
+    input[type="number"] { width: 6rem; }
+    :is(button, select, input[type="number"]) { padding: .25rem .45rem; }
+    fieldset { margin: 1rem 0; padding: .65rem .8rem .8rem; border: 1px solid #bbb; }
+    .row, .previews { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; }
+    .row { align-items: end; }
+    .previews { align-items: start; }
+    .previews section { max-width: 100%; }
+    .preview {
+      display: block;
+      height: auto;
+      max-width: 100%;
+      outline: 1px solid #aaa;
+      background: repeating-conic-gradient(#e4e4e4 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
+    }
+    #card { touch-action: auto; }
+    #card.ready { cursor: grab; touch-action: none; }
+    #card.dragging { cursor: grabbing; }
+    .banner { margin: 1rem 0; }
+    .download { margin-top: .65rem; }
+    .hint, #status, footer { color: #555; font-size: .9rem; }
+    #status { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Season 5 Banner and Flag</h1>
+    <p>Choose one image to make matching NationStates banner and flag PNGs.</p>
+    <label for="artwork">Artwork</label>
+    <input id="artwork" type="file" accept="image/*">
+    <p id="status" role="status"></p>
+
+    <fieldset id="placement" disabled>
+      <legend>Placement</legend>
+      <div class="row">
+        <label>Zoom (%)<br><input id="zoom" type="number" min="1" max="1000" value="100"></label>
+        <label>Horizontal offset (px)<br><input id="offset-x" type="number" value="0"></label>
+        <label>Vertical offset (px)<br><input id="offset-y" type="number" value="0"></label>
+        <button id="reset" type="button">Reset placement</button>
+      </div>
+      <p class="hint">Drag the card preview to move the artwork. At 100%, the image fills the card.</p>
+      <div class="row">
+        <label>Rarity tint<br>
+          <select id="rarity" aria-describedby="rarity-hint">
+            <option value="">Legendary</option>
+            <option value="#636363">Common</option>
+            <option value="#3C9F27">Uncommon</option>
+            <option value="#2BADD4">Rare</option>
+            <option value="#F47CF4">Ultra Rare</option>
+            <option value="#F0A680">Epic</option>
+          </select>
+        </label>
+        <div>
+          <label for="tint-strength">Flag tint strength <output id="tint-percent" for="tint-strength">0%</output></label>
+          <input id="tint-strength" type="range" min="0" max="100" value="0" disabled>
+        </div>
+        <label><input id="template" type="checkbox" checked> Show template</label>
+      </div>
+      <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity for an accurate preview.</p>
+    </fieldset>
+
+    <div class="previews">
+      <section>
+        <h2>Card preview</h2>
+        <canvas id="card" class="preview" width="280" height="400" aria-label="Card placement preview"></canvas>
+      </section>
+      <section>
+        <h2>Flag · 240 × 240</h2>
+        <canvas id="flag" class="preview" width="240" height="240" aria-label="Flag output preview"></canvas>
+        <button class="download" id="save-flag" type="button" disabled>Download flag PNG</button>
+      </section>
+    </div>
+    <section class="banner">
+      <h2>Banner · 1200 × 400</h2>
+      <canvas id="banner" class="preview" width="1200" height="400" aria-label="Full banner output preview"></canvas>
+      <button class="download" id="save-banner" type="button" disabled>Download banner PNG</button>
+    </section>
+    <footer>
+      Images are processed in your browser.
+      <a href="https://www.nationstates.net/page=banners">Upload your banner</a> ·
+      <a href="https://www.nationstates.net/page=upload_flag">Upload your flag</a>
+      <p>Prompted by <a href="https://www.nationstates.net/nation=jiangbei">Jiangbei</a>. Slopped with GPT 6.2 Sol.</p>
+    </footer>
+  </main>
+
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const artwork = byId('artwork');
+    const status = byId('status');
+    const placement = byId('placement');
+    const zoom = byId('zoom');
+    const offsetX = byId('offset-x');
+    const offsetY = byId('offset-y');
+    const rarity = byId('rarity');
+    const tintStrength = byId('tint-strength');
+    const tintPercent = byId('tint-percent');
+    const showTemplate = byId('template');
+    const card = byId('card');
+    const flag = byId('flag');
+    const banner = byId('banner');
+    const saveFlag = byId('save-flag');
+    const saveBanner = byId('save-banner');
+
+    const cardLeft = (banner.width - card.width) / 2;
+    const flagLeft = (card.width - flag.width) / 2;
+    const flagTop = 39;
+    const bannerContext = banner.getContext('2d');
+    const flagContext = flag.getContext('2d', { willReadFrequently: true });
+    const cardContext = card.getContext('2d', { willReadFrequently: true });
+    const templateImage = new Image();
+    let sourceImage;
+    let filename;
+    let loadVersion = 0;
+    let drag;
+
+    function tint(context, color, strength) {
+      const { width, height } = context.canvas;
+      const pixels = context.getImageData(0, 0, width, height);
+      const rgb = Number.parseInt(color.slice(1), 16);
+      const red = (rgb >> 16) / 255;
+      const green = ((rgb >> 8) & 255) / 255;
+      const blue = (rgb & 255) / 255;
+      const grayscale = color === '#636363';
+      const data = pixels.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        if (grayscale) {
+          // Neutral Saturation blend uses the base pixel's luminosity.
+          const gray = .30 * data[i] + .59 * data[i + 1] + .11 * data[i + 2];
+          const tintedGray = gray * red;
+          data[i] += (tintedGray - data[i]) * strength;
+          data[i + 1] += (tintedGray - data[i + 1]) * strength;
+          data[i + 2] += (tintedGray - data[i + 2]) * strength;
+        } else {
+          data[i] *= 1 + (red - 1) * strength;
+          data[i + 1] *= 1 + (green - 1) * strength;
+          data[i + 2] *= 1 + (blue - 1) * strength;
+        }
+      }
+      context.putImageData(pixels, 0, 0);
+    }
+
+    function render() {
+      const strength = tintStrength.valueAsNumber / 100;
+      tintStrength.disabled = !rarity.value;
+      tintPercent.value = `${tintStrength.value}%`;
+      bannerContext.clearRect(0, 0, banner.width, banner.height);
+      flagContext.clearRect(0, 0, flag.width, flag.height);
+      cardContext.clearRect(0, 0, card.width, card.height);
+
+      if (sourceImage) {
+        const fillScale = Math.max(card.width / sourceImage.naturalWidth, card.height / sourceImage.naturalHeight);
+        const scale = fillScale * Math.min(1000, Math.max(1, zoom.valueAsNumber || 100)) / 100;
+        const width = sourceImage.naturalWidth * scale;
+        const height = sourceImage.naturalHeight * scale;
+        const x = (banner.width - width) / 2 + (offsetX.valueAsNumber || 0);
+        const y = (banner.height - height) / 2 + (offsetY.valueAsNumber || 0);
+
+        bannerContext.imageSmoothingQuality = 'high';
+        bannerContext.drawImage(sourceImage, x, y, width, height);
+        flagContext.drawImage(banner, cardLeft + flagLeft, flagTop, flag.width, flag.height,
+          0, 0, flag.width, flag.height);
+        cardContext.drawImage(banner, cardLeft, 0, card.width, card.height, 0, 0, card.width, card.height);
+
+        if (rarity.value) {
+          tint(cardContext, rarity.value, 1);
+          if (strength > 0) tint(flagContext, rarity.value, strength);
+        }
+        cardContext.clearRect(flagLeft, flagTop, flag.width, flag.height);
+        cardContext.drawImage(flag, flagLeft, flagTop);
+      }
+
+      if (showTemplate.checked && templateImage.naturalWidth) {
+        cardContext.drawImage(templateImage, 0, 0);
+      }
+    }
+
+    function resetPlacement() {
+      zoom.value = 100;
+      offsetX.value = 0;
+      offsetY.value = 0;
+      render();
+    }
+
+    function setReady(ready) {
+      placement.disabled = !ready;
+      saveFlag.disabled = !ready;
+      saveBanner.disabled = !ready;
+      card.classList.toggle('ready', ready);
+    }
+
+    artwork.addEventListener('change', async () => {
+      const file = artwork.files[0];
+      if (!file) return;
+
+      const version = ++loadVersion;
+      status.textContent = 'Loading image…';
+      setReady(false);
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.src = url;
+
+      try {
+        await image.decode();
+        if (version !== loadVersion) return;
+        sourceImage = image;
+        filename = file.name.replace(/\.[^.]+$/, '') || 'artwork';
+        resetPlacement();
+        setReady(true);
+        status.textContent = '';
+      } catch {
+        if (version !== loadVersion) return;
+        sourceImage = undefined;
+        render();
+        status.textContent = 'This image could not be opened. Try another file.';
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    });
+
+    placement.addEventListener('input', render);
+    byId('reset').addEventListener('click', resetPlacement);
+
+    card.addEventListener('pointerdown', (event) => {
+      if (placement.disabled || drag || event.button !== 0) return;
+      card.setPointerCapture(event.pointerId);
+      drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        offsetX: offsetX.valueAsNumber || 0,
+        offsetY: offsetY.valueAsNumber || 0,
+        scale: card.width / card.getBoundingClientRect().width,
+      };
+      card.classList.add('dragging');
+    });
+
+    card.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== drag?.id || placement.disabled) return;
+      offsetX.value = Math.round(drag.offsetX + (event.clientX - drag.x) * drag.scale);
+      offsetY.value = Math.round(drag.offsetY + (event.clientY - drag.y) * drag.scale);
+      render();
+    });
+
+    card.addEventListener('lostpointercapture', (event) => {
+      if (event.pointerId !== drag?.id) return;
+      drag = undefined;
+      card.classList.remove('dragging');
+    });
+
+    function download(canvas, suffix) {
+      const outputName = `${filename}-${suffix}.png`;
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          status.textContent = 'The PNG could not be created.';
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = outputName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }, 'image/png');
+    }
+
+    saveFlag.addEventListener('click', () => download(flag, 'flag'));
+    saveBanner.addEventListener('click', () => download(banner, 'banner'));
+    templateImage.addEventListener('load', render);
+    templateImage.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAARgAAAGQCAMAAABCs48LAAAAaVBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALAgAKAQAAAAAJAQALAgAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACu7sCIAAAAI3RSTlMAAw99qLh6CqFuyejtpujrcOZUmY9XWYxFTVJAkQ1PEl6cFDSufvQAAARoSURBVHja7d3RThtnFIVRM2AMBKcpBJI20LR5/4esnVQqJD6SrS35H47Xut4Xcz6QohhLszhbsMM2y3R+seSFi8tp22Z1NfpB5udqtQlzPfop5uDm3e3/3t0srzdh1qMfag7e3770frnehBn9TLNw+9pyKcwPwhSEKQhTEKYgTEGYgjAFYQrCFIQpCFMQpiBMQZiCMAVhCsIUhCkIUxCmIExBmIIwBWEKwhSEKQhT2BXGtx02fnvV5ce3HT6Mfqg5uPn9RZf/vh8z+UbVL75/o2oxXfoO3isX59Po70a+PXf3o39sx3J/d0iXjw8n88s0PX7af/z5j9GPe0x/ftl7+rQa/bDHNH3ce7oc/azHtf+5wsTLFoSJzxUmXrYgTHyuMPGyBWHic4WJly0IE58rTLxsQZj4XGHiZQvCxOcKEy9bECY+V5h42YIw8bnCxMsWhInPFSZetiBMfK4w8bIFYeJzhYmXLQgTnytMvGxBmPhcYeJlC8LE5woTL1sQJj5XmHjZgjDxucLEyxaEic8VJl62IEx8rjDxsgVh4nOFiZctCBOfK0y8bEGY+Fxh4mULwsTnChMvWxAmPleYeNmCMPG5wsTLFoSJzxUmXrYgTHyuMPGyBWHic4WJly0IE58rTLxsQZj4XGHiZQvCxOcKEy9bECY+V5h42YIw8bnCxMsWhInPFSZetiBMfK4w8bIFYeJzhYmXLQgTnytMvGxBmPhcYeJlC8LE5woTL1sQJj5XmHjZgjDxucLEyxaEic8VJl62IEx8rjDxsgVh4nOFiZctCBOfK0y8bEGY+Fxh4mULwsTnChMvWxAmPleYeNmCMPG5wsTLFoSJzxUmXrYgTHyuMPGyBWHic4WJly0IE58rTLxsQZj4XGHiZQvCxOcKEy9bECY+V5h42YIw8bnCxMsWhInPFSZetiBMfK4w8bIFYeJzhYmXLQgTnytMvGxBmPhcYeJlC8LE5woTL1sQJj5XmHjZgjDxucLEyxaEic8VJl62IEx8rjDxsgVh4nOFiZctCBOfK0y8bEGY+Fxh4mULwsTnChMvWxAmPleYeNnCQWEe1suTsL47LMzj6Ac+nseDwpzI78vW+qAwo5/2mIQRRhhhhBFmPoQRRhhhhJl7GP+J3Onp+ZQ+dpie9g7z+a/F3Yn8zqw3p37ZO8zi6fF5//Hb9vXvT4fMH/4Z/aM8lvu70T+at2c6vxj9Y5uXi8tp22V1NfpB5udqtQlzPfop5uh6E+ZE/l0+zHoTZvQzzJMwBWEKwhSEKQhTEKYgTEGYgjAFYQrCFIQpCFPwscNu248dPox+iDnaflA1+WjzF98/2lxMlz4Mf+XifBr9BwoAAAAAAAAAAAAAAAAAAAAAAIDRvLDhJ17YUPLChooXNhS8sKEiTEGYgjAFYQrCFIQpCFMQpiBMQZiCMAVhCsIUhCkIUxCmIExBmIIwBWEKwhT8+WQ3L54qePHUbts/0a68eOpn2xdPrRbfns9Gf91ifs6ev/0Lq89aocQzGo4AAAAASUVORK5CYII=';
+  </script>
+</body>
+</html>
