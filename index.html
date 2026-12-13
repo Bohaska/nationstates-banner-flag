@@ -38,6 +38,7 @@
     #card.dragging { cursor: grabbing; }
     .banner { margin: 1rem 0; }
     .download { margin-top: .65rem; }
+    .download-caption:not([hidden]) { display: block; }
     .hint, #status, footer { color: #555; font-size: .9rem; }
     #status { margin-bottom: 0; }
   </style>
@@ -82,7 +83,7 @@
         </div>
         <label><input id="template" type="checkbox" checked> Show template</label>
       </div>
-      <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity to preview the tint and enable downloads.</p>
+      <p id="rarity-hint" class="hint">NationStates applies a rarity tint to your card banner by default. Select your card’s rarity for an accurate preview.</p>
     </fieldset>
 
     <div class="previews">
@@ -93,13 +94,19 @@
       <section>
         <h2>Flag · 240 × 240</h2>
         <canvas id="flag" class="preview" width="240" height="240" aria-label="Flag output preview"></canvas>
-        <button class="download" id="save-flag" type="button" disabled>Download flag PNG</button>
+        <button class="download" id="save-flag" type="button" disabled>
+          Download flag PNG
+          <small class="download-caption">Select card rarity before downloading</small>
+        </button>
       </section>
     </div>
     <section class="banner">
       <h2>Banner · 1200 × 400</h2>
       <canvas id="banner" class="preview" width="1200" height="400" aria-label="Full banner output preview"></canvas>
-      <button class="download" id="save-banner" type="button" disabled>Download banner PNG</button>
+      <button class="download" id="save-banner" type="button" disabled>
+        Download banner PNG
+        <small class="download-caption">Select card rarity before downloading</small>
+      </button>
     </section>
     <footer>
       Images are processed in your browser.
@@ -128,6 +135,7 @@
     const banner = byId('banner');
     const saveFlag = byId('save-flag');
     const saveBanner = byId('save-banner');
+    const downloadCaptions = document.querySelectorAll('.download-caption');
 
     const cardLeft = (banner.width - card.width) / 2;
     const flagLeft = (card.width - flag.width) / 2;
@@ -248,9 +256,11 @@
     }
 
     function updateDownloads() {
-      const disabled = placement.disabled || !rarity.validity.valid;
+      const rarityMissing = !rarity.value;
+      const disabled = placement.disabled || rarityMissing;
       saveFlag.disabled = disabled;
       saveBanner.disabled = disabled;
+      for (const caption of downloadCaptions) caption.hidden = !rarityMissing;
     }
 
     function setReady(ready) {
