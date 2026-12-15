@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>240 × 240 Flag Cropper</title>
+  <title>240 × 240 Flag Fitter</title>
   <style>
     body {
       margin: 1.5rem auto;
@@ -28,13 +28,13 @@
 <body>
   <main>
     <a href="./index.html">Back to the banner and flag tool</a>
-    <h1>240 × 240 Flag Cropper</h1>
-    <p>Choose an image to crop its center to a square and download it as a 240 × 240 PNG.</p>
+    <h1>240 × 240 Flag Fitter</h1>
+    <p>Choose a flag to fit inside a 240 × 240 PNG with transparent padding.</p>
     <label for="artwork">Flag image</label>
     <input id="artwork" type="file" accept="image/*">
     <p id="status" role="status"></p>
     <div id="result" hidden>
-      <canvas id="preview" width="240" height="240" role="img" aria-label="Cropped flag preview"></canvas>
+      <canvas id="preview" width="240" height="240" role="img" aria-label="Fitted flag preview"></canvas>
       <a id="download" download>Download 240 × 240 PNG</a>
     </div>
   </main>
@@ -62,25 +62,22 @@
       const inputUrl = URL.createObjectURL(file);
       const image = new Image();
       image.src = inputUrl;
-      let cropped;
       try {
         await image.decode();
         if (currentSelection !== selection) return;
-        const { naturalWidth: width, naturalHeight: height } = image;
-        const side = Math.min(width, height);
-        const x = Math.floor((width - side) / 2);
-        const y = Math.floor((height - side) / 2);
-        cropped = await createImageBitmap(image, x, y, side, side);
-        if (currentSelection !== selection) return;
+        const scale = Math.min(preview.width / image.naturalWidth, preview.height / image.naturalHeight);
+        const width = Math.max(1, Math.round(image.naturalWidth * scale));
+        const height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const x = Math.floor((preview.width - width) / 2);
+        const y = Math.floor((preview.height - height) / 2);
         context.clearRect(0, 0, preview.width, preview.height);
-        context.drawImage(cropped, 0, 0, preview.width, preview.height);
+        context.drawImage(image, x, y, width, height);
       } catch {
         if (currentSelection === selection) {
           status.textContent = 'This image could not be opened. Try another file.';
         }
         return;
       } finally {
-        cropped?.close();
         URL.revokeObjectURL(inputUrl);
       }
 
