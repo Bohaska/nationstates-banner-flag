@@ -41,6 +41,73 @@
     .download-caption:not([hidden]) { display: block; }
     .hint, #status, footer { color: #555; font-size: .9rem; }
     #status { margin-bottom: 0; }
+
+    /* Season 5 card, laid out and tinted the way NationStates renders it. */
+    #card { width: 280px; height: 400px; user-select: none; }
+    .s5-card {
+      --common-b1: #F1F1F1; --common-b2: #D4D4D4; --common-b3: #B8B8B8; --common-main: #808080; --common-d2: #474747; --common-d1: #0E0E0E; --common-backdrop: #636363;
+      --uncommon-b1: #EBF9E8; --uncommon-b2: #C4EEBB; --uncommon-b3: #9CE38E; --uncommon-main: #4DCC33; --uncommon-d2: #1A4411; --uncommon-d1: #091706; --uncommon-backdrop: #3C9F27;
+      --rare-b1: #E7F6FA; --rare-b2: #B8E4F1; --rare-b3: #89D1E7; --rare-main: #2BADD4; --rare-d2: #0E3A47; --rare-d1: #051318; --rare-backdrop: var(--rare-main);
+      --ultra-rare-b1: #FDE5FD; --ultra-rare-b2: #F8B1F8; --ultra-rare-b3: #F47CF4; --ultra-rare-main: #EB14EB; --ultra-rare-d2: #4E074E; --ultra-rare-d1: #1A021A; --ultra-rare-backdrop: var(--ultra-rare-b3);
+      --epic-b1: #FCEDE6; --epic-b2: #F6C9B3; --epic-b3: #F0A680; --epic-main: #E45E1B; --epic-d2: #4C1F09; --epic-d1: #190A03; --epic-backdrop: var(--epic-b3);
+      --legendary-b1: #FFF6E3; --legendary-b2: #FFD071; --legendary-b3: #FFAA00; --legendary-main: var(--legendary-b3); --legendary-d2: #553900; --legendary-d1: #1C1300; --legendary-backdrop: transparent;
+      --card-b1: var(--common-b1); --card-b2: var(--common-b2); --card-b3: var(--common-b3); --card-main: var(--common-main); --card-d2: var(--common-d2); --card-d1: var(--common-d1); --card-backdrop: transparent;
+      --section-backdrop: rgba(0, 0, 0, .75);
+      --gradient-text: linear-gradient(180deg, var(--card-b1), var(--gradient-text-bottom, var(--card-b2)));
+      position: relative; isolation: isolate;
+      width: 280px; height: 400px; display: flex; flex-direction: column; align-items: stretch;
+      padding: 1px; gap: 1px; clip-path: inset(0 round 4px); overflow: hidden;
+      font: 10px/13px monospace; color: #fff;
+    }
+    .s5-card, .s5-card * { box-sizing: border-box; }
+    .s5-card.common { --card-backdrop: var(--common-backdrop); }
+    .s5-card.uncommon { --card-backdrop: var(--uncommon-backdrop); --card-b1: var(--uncommon-b1); --card-b2: var(--uncommon-b2); --card-b3: var(--uncommon-b3); --card-main: var(--uncommon-main); --card-d2: var(--uncommon-d2); --card-d1: var(--uncommon-d1); }
+    .s5-card.rare { --card-backdrop: var(--rare-backdrop); --card-b1: var(--rare-b1); --card-b2: var(--rare-b2); --card-b3: var(--rare-b3); --card-main: var(--rare-main); --card-d2: var(--rare-d2); --card-d1: var(--rare-d1); }
+    .s5-card.ultra-rare { --card-backdrop: var(--ultra-rare-backdrop); --card-b1: var(--ultra-rare-b1); --card-b2: var(--ultra-rare-b2); --card-b3: var(--ultra-rare-b3); --card-main: var(--ultra-rare-main); --card-d2: var(--ultra-rare-d2); --card-d1: var(--ultra-rare-d1); }
+    .s5-card.epic { --card-backdrop: var(--epic-backdrop); --card-b1: var(--epic-b1); --card-b2: var(--epic-b2); --card-b3: var(--epic-b3); --card-main: var(--epic-main); --card-d2: var(--epic-d2); --card-d1: var(--epic-d1); }
+    .s5-card.legendary { --card-backdrop: var(--legendary-backdrop); --card-b1: var(--legendary-b1); --card-b2: var(--legendary-b2); --card-b3: var(--legendary-b3); --card-main: var(--legendary-main); --card-d2: var(--legendary-d2); --card-d1: var(--legendary-d1); --gradient-text-bottom: var(--card-b3); }
+    /* Banner layer, tinted in drawCardBanner(); areas the artwork doesn't cover show the transparency checkerboard. */
+    .s5-card > .s5-layer {
+      position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
+      background: repeating-conic-gradient(#e4e4e4 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
+    }
+    .s5-card .font-sans { font-family: "Helvetica Neue", Verdana, Tahoma, sans-serif; font-weight: bold; }
+    .s5-card .font-serif { font-family: Georgia, serif; font-style: italic; font-size: 12px; line-height: 14px; font-weight: normal; }
+    .s5-card .gradient-text { background-image: var(--gradient-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .s5-card > section { display: flex; align-items: center; background-color: var(--section-backdrop); clip-path: inset(0 round 4px); }
+    .s5-card > .header { padding: 2px 2px 2px 4px; flex: 0 0 37px; }
+    .s5-card .title { font-size: 14px; line-height: 14px; flex: 1 1 0; overflow-wrap: anywhere; padding-block: 2px; }
+    .s5-card .rarity { font-size: 10px; line-height: 10px; text-transform: uppercase; text-align: right; color: var(--card-main); white-space: pre; }
+    .s5-card .rarity-indicator {
+      display: flex; flex-direction: column-reverse; padding: 2px; gap: 1px; height: 100%; width: 15px; margin-left: 2px;
+      border-radius: 2px; background-color: var(--card-d1);
+      box-shadow: inset -1px 0 4px 1px var(--card-b2), inset 1px 0 2px 0 var(--card-d1);
+    }
+    .s5-card .rarity-indicator > div { flex: 1 1 0; border-radius: 1px; background-color: var(--card-b2); box-shadow: inset 0 1.5px 2px 0 var(--card-b1); }
+    .s5-card .rarity-indicator > div.empty { opacity: 0; }
+    .s5-card > .flag-wrapper { align-self: center; width: 240px; flex-basis: 240px; background: none; position: relative; }
+    .s5-card .flag { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 2px; overflow: hidden; }
+    .s5-card .flag > canvas { position: absolute; inset: 0; z-index: -1; }
+    .s5-card .pretitle { width: 100%; padding: 4px; text-align: center; line-height: 100%; color: var(--card-b1); background-color: var(--section-backdrop); clip-path: inset(0 round 3px); }
+    .s5-card > .motto-box { padding: 4px; color: var(--card-b1); }
+    .s5-card .motto { position: relative; margin: 0 auto; padding-inline: 1ch 1.5ch; text-align: center; overflow-wrap: anywhere; }
+    .s5-card .motto::before, .s5-card .motto::after { position: absolute; top: 2px; font-size: 24px; opacity: .5; }
+    .s5-card .motto::before { content: "\201C"; left: -6px; }
+    .s5-card .motto::after { content: "\201D"; right: -2px; }
+    .s5-card > .main { flex: 1 1 0; display: flex; align-items: center; justify-content: center; padding-top: 1px; }
+    .s5-card .trophies { display: flex; flex-wrap: wrap; justify-content: center; padding: 2px 1.5px 1px; border-radius: 4px; background-color: var(--section-backdrop); box-shadow: 0 0 4px var(--section-backdrop); }
+    .s5-card .trophies img { display: block; width: 26px; height: 23px; margin: 0 -1.5px; filter: brightness(.85); }
+    .s5-card > .footer { flex-direction: column; align-items: stretch; padding: 2px 4px; }
+    .s5-card .upper-footer { display: flex; align-items: center; gap: 1ch; font-size: 8px; color: var(--card-b1); }
+    .s5-card .upper-footer svg { width: 8px; height: 8px; margin-left: 1ch; fill: currentColor; vertical-align: -1px; }
+    .s5-card .pop-units { margin-left: .25em; text-transform: uppercase; }
+    .s5-card .population { min-width: 10ch; }
+    .s5-card .gdp { min-width: 8ch; }
+    .s5-card .category { flex: 1 1 0; text-align: right; text-transform: uppercase; }
+    .s5-card .lower-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .s5-card .region { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* "Show card frame" off: just the tinted banner and the flag. */
+    .s5-card.bare > section:not(.flag-wrapper), .s5-card.bare > .main, .s5-card.bare .pretitle { visibility: hidden; }
   </style>
 </head>
 <body>
@@ -59,7 +126,7 @@
         <label>Horizontal offset (px)<br><input id="offset-x" type="number" value="0"></label>
         <label>Vertical offset (px)<br><input id="offset-y" type="number" value="0"></label>
         <button id="reset" type="button">Reset placement</button>
-        <label><input id="template" type="checkbox" checked> Show template</label>
+        <label><input id="template" type="checkbox" checked> Show card frame</label>
       </div>
       <p class="hint">Drag the card preview to move the artwork. At 100%, the image fills the card.</p>
       <div class="row">
@@ -87,7 +154,42 @@
     <div class="previews">
       <section>
         <h2>Card preview</h2>
-        <canvas id="card" class="preview" width="280" height="400" aria-label="Card placement preview"></canvas>
+        <div id="card" role="img" aria-label="Card placement preview">
+          <article id="s5-card" class="s5-card">
+            <canvas id="card-banner" class="s5-layer" width="280" height="400"></canvas>
+            <section class="header">
+              <span class="title font-sans gradient-text">Testlandia</span>
+              <span class="rarity" id="card-rarity"></span>
+              <div class="rarity-indicator" id="card-rarity-indicator"></div>
+            </section>
+            <section class="flag-wrapper">
+              <div class="flag">
+                <canvas id="card-flag" width="240" height="240"></canvas>
+                <span class="pretitle">Hive Mind</span>
+              </div>
+            </section>
+            <section class="motto-box font-serif"><span class="motto">New forum when?</span></section>
+            <div class="main">
+              <div class="trophies">
+                <img src="https://www.nationstates.net/images/trophies/disaster.png" alt="" referrerpolicy="no-referrer" onerror="this.remove()">
+                <img src="https://www.nationstates.net/images/trophies/basket-5.png" alt="" referrerpolicy="no-referrer" onerror="this.remove()">
+                <img src="https://www.nationstates.net/images/trophies/publishing-5.png" alt="" referrerpolicy="no-referrer" onerror="this.remove()">
+                <img src="https://www.nationstates.net/images/trophies/retail-5.png" alt="" referrerpolicy="no-referrer" onerror="this.remove()">
+              </div>
+            </div>
+            <section class="footer">
+              <div class="upper-footer">
+                <span class="population">16.9<span class="pop-units">b</span><svg viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="1.3" r="1.3"/><path d="M2.4 3h3.2v2.6H5V8H3V5.6h-.6z"/></svg></span>
+                <span class="gdp">2,387<span class="pop-units">t</span><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M0 8V3l2.5 1.5V3L5 4.5V0h3v8z"/></svg></span>
+                <span class="category">Inoffensive Centrist Democracy</span>
+              </div>
+              <div class="lower-footer">
+                <span class="gradient-text">SEASON FIVE</span>
+                <span class="region font-sans gradient-text">Testregionia</span>
+              </div>
+            </section>
+          </article>
+        </div>
       </section>
       <section>
         <h2>Flag · 240 × 240</h2>
@@ -110,7 +212,7 @@
       Images are processed in your browser.
       <a href="https://www.nationstates.net/page=banners">Upload your banner</a> ·
       <a href="https://www.nationstates.net/page=upload_flag">Upload your flag</a>
-      <p>Prompted by <a href="https://www.nationstates.net/nation=jiangbei">Jiangbei</a>. Slopped with GPT 6.2 Sol.</p>
+      <p>Prompted by <a href="https://www.nationstates.net/nation=jiangbei">Jiangbei</a>. Slopped with GPT 6.2 Sol and Claude Opus 5.5.</p>
     </footer>
   </main>
 
@@ -141,13 +243,19 @@
     const saveBanner = byId('save-banner');
     const downloadCaptions = document.querySelectorAll('.download-caption');
 
-    const cardLeft = (banner.width - card.width) / 2;
-    const flagLeft = (card.width - flag.width) / 2;
+    const s5Card = byId('s5-card');
+    const cardRarity = byId('card-rarity');
+    const cardRarityIndicator = byId('card-rarity-indicator');
+    const cardBannerContext = byId('card-banner').getContext('2d');
+    const cardFlagContext = byId('card-flag').getContext('2d');
+    // Off-screen copy of the card banner with the rarity tint baked in; the flag fade blends toward it.
+    const cardCanvas = Object.assign(document.createElement('canvas'), { width: 280, height: 400 });
+    const cardLeft = (banner.width - cardCanvas.width) / 2;
+    const flagLeft = (cardCanvas.width - flag.width) / 2;
     const flagTop = 39;
     const bannerContext = banner.getContext('2d', { willReadFrequently: true });
     const flagContext = flag.getContext('2d', { willReadFrequently: true });
-    const cardContext = card.getContext('2d', { willReadFrequently: true });
-    const templateImage = new Image();
+    const cardContext = cardCanvas.getContext('2d', { willReadFrequently: true });
     let sourceImage;
     let filename;
     let loadVersion = 0;
@@ -190,10 +298,13 @@
       updateDownloads();
       bannerContext.clearRect(0, 0, banner.width, banner.height);
       flagContext.clearRect(0, 0, flag.width, flag.height);
-      cardContext.clearRect(0, 0, card.width, card.height);
+      cardContext.clearRect(0, 0, cardCanvas.width, cardCanvas.height);
+      cardBannerContext.clearRect(0, 0, cardCanvas.width, cardCanvas.height);
+      cardFlagContext.clearRect(0, 0, flag.width, flag.height);
+      updateCardStyle();
 
       if (sourceImage) {
-        const fillScale = Math.max(card.width / sourceImage.naturalWidth, card.height / sourceImage.naturalHeight);
+        const fillScale = Math.max(cardCanvas.width / sourceImage.naturalWidth, cardCanvas.height / sourceImage.naturalHeight);
         const scale = fillScale * Math.min(1000, Math.max(1, zoom.valueAsNumber || 100)) / 100;
         const width = sourceImage.naturalWidth * scale;
         const height = sourceImage.naturalHeight * scale;
@@ -207,20 +318,49 @@
         if (tintProfile && bannerStrength > 0) {
           RarityColors.compensate(bannerContext, tintProfile, bannerStrength);
         }
-        cardContext.drawImage(banner, cardLeft, 0, card.width, card.height, 0, 0, card.width, card.height);
+        cardContext.drawImage(banner, cardLeft, 0, cardCanvas.width, cardCanvas.height, 0, 0, cardCanvas.width, cardCanvas.height);
+        drawCardBanner(tintProfile);
 
         if (tintProfile) {
           RarityColors.tint(cardContext, tintProfile, 1);
           if (flagStrength > 0) RarityColors.tint(flagContext, tintProfile, flagStrength);
           if (fadeWidth > 0) blendFlagEdges(fadeWidth);
         }
-        cardContext.clearRect(flagLeft, flagTop, flag.width, flag.height);
-        cardContext.drawImage(flag, flagLeft, flagTop);
+        cardFlagContext.drawImage(flag, 0, 0);
       }
+    }
 
-      if (showTemplate.checked && templateImage.naturalWidth) {
-        cardContext.drawImage(templateImage, 0, 0);
+    // Tints the visible card banner with the same blend modes NationStates uses in CSS
+    // (multiply by the rarity backdrop; Common also takes the backdrop's saturation first),
+    // then trims the result to the banner's own pixels so uncovered areas stay transparent.
+    function drawCardBanner(tintProfile) {
+      const ctx = cardBannerContext;
+      const { width, height } = ctx.canvas;
+      ctx.drawImage(cardCanvas, 0, 0);
+      if (!tintProfile) return;
+      ctx.fillStyle = rarity.value;
+      if (tintProfile.grayscale) {
+        ctx.globalCompositeOperation = 'saturation';
+        ctx.fillRect(0, 0, width, height);
       }
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(cardCanvas, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function updateCardStyle() {
+      const option = RarityColors.options.find(({ value }) => value === rarity.value);
+      const name = option ? option.name.toLowerCase() : '';
+      const level = option ? ['common', 'uncommon', 'rare', 'ultra rare', 'epic', 'legendary'].indexOf(name) + 1 : 0;
+      s5Card.className = `s5-card ${name.replace(' ', '-')}${showTemplate.checked ? '' : ' bare'}`;
+      cardRarity.textContent = name.replace(' ', '\n');
+      cardRarityIndicator.replaceChildren(...Array.from({ length: 6 }, (_, i) => {
+        const block = document.createElement('div');
+        if (i >= level) block.className = 'empty';
+        return block;
+      }));
     }
 
     function resetPlacement() {
@@ -285,7 +425,7 @@
         y: event.clientY,
         offsetX: offsetX.valueAsNumber || 0,
         offsetY: offsetY.valueAsNumber || 0,
-        scale: card.width / card.getBoundingClientRect().width,
+        scale: cardCanvas.width / card.getBoundingClientRect().width,
       };
       card.classList.add('dragging');
     });
@@ -321,8 +461,7 @@
 
     saveFlag.addEventListener('click', () => download(flag, 'flag'));
     saveBanner.addEventListener('click', () => download(banner, 'banner'));
-    templateImage.addEventListener('load', render);
-    templateImage.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAARgAAAGQCAMAAABCs48LAAAAaVBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALAgAKAQAAAAAJAQALAgAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACu7sCIAAAAI3RSTlMAAw99qLh6CqFuyejtpujrcOZUmY9XWYxFTVJAkQ1PEl6cFDSufvQAAARoSURBVHja7d3RThtnFIVRM2AMBKcpBJI20LR5/4esnVQqJD6SrS35H47Xut4Xcz6QohhLszhbsMM2y3R+seSFi8tp22Z1NfpB5udqtQlzPfop5uDm3e3/3t0srzdh1qMfag7e3770frnehBn9TLNw+9pyKcwPwhSEKQhTEKYgTEGYgjAFYQrCFIQpCFMQpiBMQZiCMAVhCsIUhCkIUxCmIExBmIIwBWEKwhSEKQhT2BXGtx02fnvV5ce3HT6Mfqg5uPn9RZf/vh8z+UbVL75/o2oxXfoO3isX59Po70a+PXf3o39sx3J/d0iXjw8n88s0PX7af/z5j9GPe0x/ftl7+rQa/bDHNH3ce7oc/azHtf+5wsTLFoSJzxUmXrYgTHyuMPGyBWHic4WJly0IE58rTLxsQZj4XGHiZQvCxOcKEy9bECY+V5h42YIw8bnCxMsWhInPFSZetiBMfK4w8bIFYeJzhYmXLQgTnytMvGxBmPhcYeJlC8LE5woTL1sQJj5XmHjZgjDxucLEyxaEic8VJl62IEx8rjDxsgVh4nOFiZctCBOfK0y8bEGY+Fxh4mULwsTnChMvWxAmPleYeNmCMPG5wsTLFoSJzxUmXrYgTHyuMPGyBWHic4WJly0IE58rTLxsQZj4XGHiZQvCxOcKEy9bECY+V5h42YIw8bnCxMsWhInPFSZetiBMfK4w8bIFYeJzhYmXLQgTnytMvGxBmPhcYeJlC8LE5woTL1sQJj5XmHjZgjDxucLEyxaEic8VJl62IEx8rjDxsgVh4nOFiZctCBOfK0y8bEGY+Fxh4mULwsTnChMvWxAmPleYeNmCMPG5wsTLFoSJzxUmXrYgTHyuMPGyBWHic4WJly0IE58rTLxsQZj4XGHiZQvCxOcKEy9bECY+V5h42YIw8bnCxMsWhInPFSZetiBMfK4w8bIFYeJzhYmXLQgTnytMvGxBmPhcYeJlC8LE5woTL1sQJj5XmHjZgjDxucLEyxaEic8VJl62IEx8rjDxsgVh4nOFiZctCBOfK0y8bEGY+Fxh4mULwsTnChMvWxAmPleYeNnCQWEe1suTsL47LMzj6Ac+nseDwpzI78vW+qAwo5/2mIQRRhhhhBFmPoQRRhhhhJl7GP+J3Onp+ZQ+dpie9g7z+a/F3Yn8zqw3p37ZO8zi6fF5//Hb9vXvT4fMH/4Z/aM8lvu70T+at2c6vxj9Y5uXi8tp22V1NfpB5udqtQlzPfop5uh6E+ZE/l0+zHoTZvQzzJMwBWEKwhSEKQhTEKYgTEGYgjAFYQrCFIQpCFPwscNu248dPox+iDnaflA1+WjzF98/2lxMlz4Mf+XifBr9BwoAAAAAAAAAAAAAAAAAAAAAAIDRvLDhJ17YUPLChooXNhS8sKEiTEGYgjAFYQrCFIQpCFMQpiBMQZiCMAVhCsIUhCkIUxCmIExBmIIwBWEKwhT8+WQ3L54qePHUbts/0a68eOpn2xdPrRbfns9Gf91ifs6ev/0Lq89aocQzGo4AAAAASUVORK5CYII=';
+    render();
   </script>
 </body>
 </html>
