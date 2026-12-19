@@ -113,7 +113,7 @@
 <body>
   <main>
     <h1>Season 5 Banner and Flag</h1>
-    <p>Choose one image to make matching NationStates banner and flag PNGs.</p>
+    <p>Choose one image or GIF to make matching NationStates banners and flags. GIFs use the first frame for the banner and keep the flag animated.</p>
     <p><a href="./flag-crop.html">Fit a flag to 240 × 240</a></p>
     <label for="artwork">Artwork</label>
     <input id="artwork" type="file" accept="image/*">
@@ -195,7 +195,7 @@
         <h2>Flag · 240 × 240</h2>
         <canvas id="flag" class="preview" width="240" height="240" aria-label="Flag output preview"></canvas>
         <button class="download" id="save-flag" type="button" disabled>
-          Download flag PNG
+          <span id="flag-download-label">Download flag PNG</span>
           <small class="download-caption">Select card rarity before downloading</small>
         </button>
       </section>
@@ -217,6 +217,8 @@
   </main>
 
   <script src="./rarity-colors.js"></script>
+  <script src="./vendor/gif-codec.js"></script>
+  <script src="./gif-artwork.js"></script>
   <script>
     const byId = (id) => document.getElementById(id);
     const artwork = byId('artwork');
@@ -240,6 +242,7 @@
     const flag = byId('flag');
     const banner = byId('banner');
     const saveFlag = byId('save-flag');
+    const flagDownloadLabel = byId('flag-download-label');
     const saveBanner = byId('save-banner');
     const downloadCaptions = document.querySelectorAll('.download-caption');
 
@@ -257,15 +260,17 @@
     const flagContext = flag.getContext('2d', { willReadFrequently: true });
     const cardContext = cardCanvas.getContext('2d', { willReadFrequently: true });
     let sourceImage;
+    let animation;
+    let flagSettings;
+    let exporting = false;
     let filename;
     let loadVersion = 0;
     let drag;
 
-    function blendFlagEdges(fadeWidth) {
-      const { width, height } = flag;
-      const pixels = flagContext.getImageData(0, 0, width, height);
+    function blendFlagEdges(context, fadeWidth, background) {
+      const { width, height } = context.canvas;
+      const pixels = context.getImageData(0, 0, width, height);
       const colors = pixels.data;
-      const background = cardContext.getImageData(flagLeft, flagTop, width, height).data;
 
       // The template's black bars span the top and bottom seams.
       for (let x = 0; x < width; x++) {
@@ -281,7 +286,41 @@
           colors[i + 2] += (background[i + 2] - colors[i + 2]) * weight;
         }
       }
-      flagContext.putImageData(pixels, 0, 0);
+      context.putImageData(pixels, 0, 0);
+    }
+
+    function drawFlagFrame(context, image, settings) {
+      const { x, y, width, height, tintProfile, flagStrength, fadeWidth, background } = settings;
+      context.clearRect(0, 0, flag.width, flag.height);
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(image, x - cardLeft - flagLeft, y - flagTop, width, height);
+      if (tintProfile && flagStrength > 0) RarityColors.tint(context, tintProfile, flagStrength);
+      if (background) blendFlagEdges(context, fadeWidth, background);
+    }
+
+    function drawPreviewFlag() {
+      drawFlagFrame(flagContext, animation?.current.canvas || sourceImage, flagSettings);
+      cardFlagContext.clearRect(0, 0, flag.width, flag.height);
+      cardFlagContext.drawImage(flag, 0, 0);
+    }
+
+    function scheduleFrame(state) {
+      if (state.gif.frameCount < 2) return;
+      const delay = state.current.delay <= 10 ? 100 : state.current.delay;
+      state.timer = setTimeout(() => {
+        if (animation !== state) return;
+        let next = state.frames.next();
+        if (next.done) {
+          const { repeat } = state.gif;
+          if (repeat === null || (repeat > 0 && state.repeats >= repeat)) return;
+          state.repeats++;
+          state.frames = state.gif.frames();
+          next = state.frames.next();
+        }
+        state.current = next.value;
+        drawPreviewFlag();
+        scheduleFrame(state);
+      }, delay);
     }
 
     function render() {
@@ -304,29 +343,29 @@
       updateCardStyle();
 
       if (sourceImage) {
-        const fillScale = Math.max(cardCanvas.width / sourceImage.naturalWidth, cardCanvas.height / sourceImage.naturalHeight);
+        const sourceWidth = sourceImage.naturalWidth || sourceImage.width;
+        const sourceHeight = sourceImage.naturalHeight || sourceImage.height;
+        const fillScale = Math.max(cardCanvas.width / sourceWidth, cardCanvas.height / sourceHeight);
         const scale = fillScale * Math.min(1000, Math.max(1, zoom.valueAsNumber || 100)) / 100;
-        const width = sourceImage.naturalWidth * scale;
-        const height = sourceImage.naturalHeight * scale;
+        const width = sourceWidth * scale;
+        const height = sourceHeight * scale;
         const x = (banner.width - width) / 2 + (offsetX.valueAsNumber || 0);
         const y = (banner.height - height) / 2 + (offsetY.valueAsNumber || 0);
 
         bannerContext.imageSmoothingQuality = 'high';
         bannerContext.drawImage(sourceImage, x, y, width, height);
-        flagContext.drawImage(banner, cardLeft + flagLeft, flagTop, flag.width, flag.height,
-          0, 0, flag.width, flag.height);
         if (tintProfile && bannerStrength > 0) {
           RarityColors.compensate(bannerContext, tintProfile, bannerStrength);
         }
         cardContext.drawImage(banner, cardLeft, 0, cardCanvas.width, cardCanvas.height, 0, 0, cardCanvas.width, cardCanvas.height);
         drawCardBanner(tintProfile);
 
-        if (tintProfile) {
-          RarityColors.tint(cardContext, tintProfile, 1);
-          if (flagStrength > 0) RarityColors.tint(flagContext, tintProfile, flagStrength);
-          if (fadeWidth > 0) blendFlagEdges(fadeWidth);
-        }
-        cardFlagContext.drawImage(flag, 0, 0);
+        if (tintProfile) RarityColors.tint(cardContext, tintProfile, 1);
+        const background = tintProfile && fadeWidth > 0
+          ? cardContext.getImageData(flagLeft, flagTop, flag.width, flag.height).data
+          : null;
+        flagSettings = { x, y, width, height, tintProfile, flagStrength, fadeWidth, background };
+        drawPreviewFlag();
       }
     }
 
@@ -373,8 +412,9 @@
     function updateDownloads() {
       const rarityMissing = !rarity.value;
       const disabled = placement.disabled || rarityMissing;
-      saveFlag.disabled = disabled;
+      saveFlag.disabled = disabled || exporting;
       saveBanner.disabled = disabled;
+      flagDownloadLabel.textContent = animation ? 'Download flag GIF' : 'Download flag PNG';
       for (const caption of downloadCaptions) caption.hidden = !rarityMissing;
     }
 
@@ -390,21 +430,40 @@
 
       const version = ++loadVersion;
       status.textContent = 'Loading image…';
+      if (animation) clearTimeout(animation.timer);
+      animation = undefined;
+      sourceImage = undefined;
       setReady(false);
+      render();
       const url = URL.createObjectURL(file);
-      const image = new Image();
-      image.src = url;
 
       try {
-        await image.decode();
+        const signature = new TextDecoder().decode(await file.slice(0, 6).arrayBuffer());
         if (version !== loadVersion) return;
-        sourceImage = image;
+        if (signature === 'GIF87a' || signature === 'GIF89a') {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          if (version !== loadVersion) return;
+          const gif = GifArtwork.open(bytes);
+          const first = gif.frames().next().value;
+          const frames = gif.frames();
+          const current = frames.next().value;
+          sourceImage = first.canvas;
+          animation = { gif, frames, current, repeats: 0 };
+        } else {
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          if (version !== loadVersion) return;
+          sourceImage = image;
+        }
         filename = file.name.replace(/\.[^.]+$/, '') || 'artwork';
         resetPlacement();
         setReady(true);
+        if (animation) scheduleFrame(animation);
         status.textContent = '';
       } catch {
         if (version !== loadVersion) return;
+        animation = undefined;
         sourceImage = undefined;
         render();
         status.textContent = 'This image could not be opened. Try another file.';
@@ -443,6 +502,15 @@
       card.classList.remove('dragging');
     });
 
+    function saveBlob(blob, outputName) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = outputName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
+
     function download(canvas, suffix) {
       const outputName = `${filename}-${suffix}.png`;
       canvas.toBlob((blob) => {
@@ -450,16 +518,41 @@
           status.textContent = 'The PNG could not be created.';
           return;
         }
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = outputName;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        saveBlob(blob, outputName);
       }, 'image/png');
     }
 
-    saveFlag.addEventListener('click', () => download(flag, 'flag'));
+    async function downloadGif() {
+      const { gif } = animation;
+      const settings = flagSettings;
+      const version = loadVersion;
+      const outputName = `${filename}-flag.gif`;
+      const canvas = Object.assign(document.createElement('canvas'), { width: flag.width, height: flag.height });
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      const encoder = GifCodec.GIFEncoder();
+      exporting = true;
+      updateDownloads();
+      try {
+        let index = 0;
+        for (const frame of gif.frames()) {
+          status.textContent = `Creating GIF (${++index}/${gif.frameCount})…`;
+          drawFlagFrame(context, frame.canvas, settings);
+          GifArtwork.writeFrame(encoder, context, frame.delay, gif.repeat);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          if (version !== loadVersion) return;
+        }
+        encoder.finish();
+        saveBlob(new Blob([encoder.bytes()], { type: 'image/gif' }), outputName);
+        status.textContent = '';
+      } catch {
+        if (version === loadVersion) status.textContent = 'The GIF could not be created.';
+      } finally {
+        exporting = false;
+        updateDownloads();
+      }
+    }
+
+    saveFlag.addEventListener('click', () => animation ? downloadGif() : download(flag, 'flag'));
     saveBanner.addEventListener('click', () => download(banner, 'banner'));
     render();
   </script>
