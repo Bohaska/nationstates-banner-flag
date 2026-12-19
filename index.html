@@ -192,7 +192,7 @@
         </div>
       </section>
       <section>
-        <h2>Flag · 240 × 240</h2>
+        <h2 id="flag-heading">Flag · 240 × 240</h2>
         <canvas id="flag" class="preview" width="240" height="240" aria-label="Flag output preview"></canvas>
         <button class="download" id="save-flag" type="button" disabled>
           <span id="flag-download-label">Download flag PNG</span>
@@ -240,6 +240,8 @@
     const showTemplate = byId('template');
     const card = byId('card');
     const flag = byId('flag');
+    const flagHeading = byId('flag-heading');
+    const gifFlagSize = 213;
     const banner = byId('banner');
     const saveFlag = byId('save-flag');
     const flagDownloadLabel = byId('flag-download-label');
@@ -414,6 +416,7 @@
       const disabled = placement.disabled || rarityMissing;
       saveFlag.disabled = disabled || exporting;
       saveBanner.disabled = disabled;
+      flagHeading.textContent = animation ? `Flag · ${gifFlagSize} × ${gifFlagSize}` : 'Flag · 240 × 240';
       flagDownloadLabel.textContent = animation ? 'Download flag GIF' : 'Download flag PNG';
       for (const caption of downloadCaptions) caption.hidden = !rarityMissing;
     }
@@ -529,6 +532,9 @@
       const outputName = `${filename}-flag.gif`;
       const canvas = Object.assign(document.createElement('canvas'), { width: flag.width, height: flag.height });
       const context = canvas.getContext('2d', { willReadFrequently: true });
+      const resized = Object.assign(document.createElement('canvas'), { width: gifFlagSize, height: gifFlagSize });
+      const resizedContext = resized.getContext('2d', { willReadFrequently: true });
+      resizedContext.imageSmoothingQuality = 'high';
       const encoder = GifCodec.GIFEncoder();
       exporting = true;
       updateDownloads();
@@ -537,7 +543,9 @@
         for (const frame of gif.frames()) {
           status.textContent = `Creating GIF (${++index}/${gif.frameCount})…`;
           drawFlagFrame(context, frame.canvas, settings);
-          GifArtwork.writeFrame(encoder, context, frame.delay, gif.repeat);
+          resizedContext.clearRect(0, 0, resized.width, resized.height);
+          resizedContext.drawImage(canvas, 0, 0, resized.width, resized.height);
+          GifArtwork.writeFrame(encoder, resizedContext, frame.delay, gif.repeat);
           await new Promise(resolve => setTimeout(resolve, 0));
           if (version !== loadVersion) return;
         }
