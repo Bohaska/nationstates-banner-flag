@@ -29,7 +29,7 @@
   <main>
     <a href="./index.html">Back to the banner and flag tool</a>
     <h1>355 × 355 Flag Fitter</h1>
-    <p>Choose a flag to fit inside a 355 × 355 PNG with transparent padding.</p>
+    <p>Choose a flag to fit inside a 355 × 355 PNG with transparent padding. Images are reduced in size if needed to stay under 150 KB.</p>
     <label for="artwork">Flag image</label>
     <input id="artwork" type="file" accept="image/*">
     <p id="status" role="status"></p>
@@ -38,6 +38,7 @@
       <a id="download" download>Download 355 × 355 PNG</a>
     </div>
   </main>
+  <script src="./flag-size.js"></script>
   <script>
     const artwork = document.getElementById('artwork');
     const status = document.getElementById('status');
@@ -45,7 +46,7 @@
     const preview = document.getElementById('preview');
     const download = document.getElementById('download');
     const context = preview.getContext('2d');
-    context.imageSmoothingQuality = 'high';
+    const maxFlagSize = preview.width;
     let selection = 0;
 
     artwork.addEventListener('change', async () => {
@@ -62,16 +63,18 @@
       const inputUrl = URL.createObjectURL(file);
       const image = new Image();
       image.src = inputUrl;
+      const canvas = Object.assign(document.createElement('canvas'), { width: maxFlagSize, height: maxFlagSize });
+      const artworkContext = canvas.getContext('2d');
       try {
         await image.decode();
         if (currentSelection !== selection) return;
-        const scale = Math.min(preview.width / image.naturalWidth, preview.height / image.naturalHeight);
+        const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
         const width = Math.max(1, Math.round(image.naturalWidth * scale));
         const height = Math.max(1, Math.round(image.naturalHeight * scale));
-        const x = Math.floor((preview.width - width) / 2);
-        const y = Math.floor((preview.height - height) / 2);
-        context.clearRect(0, 0, preview.width, preview.height);
-        context.drawImage(image, x, y, width, height);
+        const x = Math.floor((canvas.width - width) / 2);
+        const y = Math.floor((canvas.height - height) / 2);
+        artworkContext.imageSmoothingQuality = 'high';
+        artworkContext.drawImage(image, x, y, width, height);
       } catch {
         if (currentSelection === selection) {
           status.textContent = 'This image could not be opened. Try another file.';
@@ -81,17 +84,21 @@
         URL.revokeObjectURL(inputUrl);
       }
 
-      preview.toBlob((blob) => {
+      try {
+        status.textContent = 'Checking flag size…';
+        const fitted = await FlagSize.fitPng(canvas);
         if (currentSelection !== selection) return;
-        if (!blob) {
-          status.textContent = 'The PNG could not be created.';
-          return;
-        }
-        download.href = URL.createObjectURL(blob);
-        download.download = `${file.name.replace(/\.[^.]+$/, '') || 'flag'}-${preview.width}x${preview.height}.png`;
+        preview.width = fitted.size;
+        preview.height = fitted.size;
+        context.drawImage(fitted.canvas, 0, 0);
+        download.href = URL.createObjectURL(fitted.blob);
+        download.download = `${file.name.replace(/\.[^.]+$/, '') || 'flag'}-${fitted.size}x${fitted.size}.png`;
+        download.textContent = `Download ${fitted.size} × ${fitted.size} PNG`;
         result.hidden = false;
-        status.textContent = '';
-      }, 'image/png');
+        status.textContent = FlagSize.description(fitted);
+      } catch (error) {
+        if (currentSelection === selection) status.textContent = error.message || 'The PNG could not be created.';
+      }
     });
   </script>
 </body>

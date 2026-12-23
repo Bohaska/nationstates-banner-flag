@@ -192,12 +192,13 @@
         </div>
       </section>
       <section>
-        <h2 id="flag-heading">Flag · 355 × 355</h2>
+        <h2 id="flag-heading">Flag · up to 355 × 355</h2>
         <canvas id="flag" class="preview" width="240" height="240" aria-label="Flag output preview"></canvas>
         <button class="download" id="save-flag" type="button" disabled>
           <span id="flag-download-label">Download flag PNG</span>
           <small class="download-caption">Select card rarity before downloading</small>
         </button>
+        <p class="hint">Flags are kept under 150 KB.</p>
       </section>
     </div>
     <section class="banner">
@@ -219,6 +220,7 @@
   <script src="./rarity-colors.js"></script>
   <script src="./vendor/gif-codec.js"></script>
   <script src="./gif-artwork.js"></script>
+  <script src="./flag-size.js"></script>
   <script>
     const byId = (id) => document.getElementById(id);
     const artwork = byId('artwork');
@@ -420,7 +422,7 @@
       saveFlag.disabled = disabled || exporting;
       saveBanner.disabled = disabled;
       const flagSize = animation ? gifFlagSize : pngFlagSize;
-      flagHeading.textContent = `Flag · ${flagSize} × ${flagSize}`;
+      flagHeading.textContent = `Flag · up to ${flagSize} × ${flagSize}`;
       flagDownloadLabel.textContent = animation ? 'Download flag GIF' : 'Download flag PNG';
       for (const caption of downloadCaptions) caption.hidden = !rarityMissing;
     }
@@ -529,19 +531,34 @@
       }, 'image/png');
     }
 
-    function downloadFlagPng() {
-      const canvas = Object.assign(document.createElement('canvas'), { width: pngFlagSize, height: pngFlagSize });
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      let background = null;
-      if (flagSettings.background) {
-        // The fade samples the rendered banner at the PNG's output resolution.
-        context.imageSmoothingQuality = 'high';
-        context.drawImage(cardCanvas, flagLeft, flagTop, flag.width, flag.height,
-          0, 0, canvas.width, canvas.height);
-        background = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    async function downloadFlagPng() {
+      const version = loadVersion;
+      const outputName = `${filename}-flag.png`;
+      exporting = true;
+      updateDownloads();
+      status.textContent = 'Creating flag PNG…';
+      try {
+        const canvas = Object.assign(document.createElement('canvas'), { width: pngFlagSize, height: pngFlagSize });
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        let background = null;
+        if (flagSettings.background) {
+          // The fade samples the rendered banner at the PNG's output resolution.
+          context.imageSmoothingQuality = 'high';
+          context.drawImage(cardCanvas, flagLeft, flagTop, flag.width, flag.height,
+            0, 0, canvas.width, canvas.height);
+          background = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        }
+        drawFlagFrame(context, sourceImage, { ...flagSettings, background });
+        const result = await FlagSize.fitPng(canvas);
+        if (version !== loadVersion) return;
+        saveBlob(result.blob, outputName);
+        status.textContent = `Flag PNG · ${FlagSize.description(result)}`;
+      } catch (error) {
+        if (version === loadVersion) status.textContent = error.message || 'The PNG could not be created.';
+      } finally {
+        exporting = false;
+        updateDownloads();
       }
-      drawFlagFrame(context, sourceImage, { ...flagSettings, background });
-      download(canvas, 'flag');
     }
 
     async function downloadGif() {
@@ -551,28 +568,32 @@
       const outputName = `${filename}-flag.gif`;
       const canvas = Object.assign(document.createElement('canvas'), { width: flag.width, height: flag.height });
       const context = canvas.getContext('2d', { willReadFrequently: true });
-      const resized = Object.assign(document.createElement('canvas'), { width: gifFlagSize, height: gifFlagSize });
-      const resizedContext = resized.getContext('2d', { willReadFrequently: true });
-      resizedContext.imageSmoothingQuality = 'high';
-      const encoder = GifCodec.GIFEncoder();
       exporting = true;
       updateDownloads();
       try {
-        let index = 0;
-        for (const frame of gif.frames()) {
-          status.textContent = `Creating GIF (${++index}/${gif.frameCount})…`;
-          drawFlagFrame(context, frame.canvas, settings);
-          resizedContext.clearRect(0, 0, resized.width, resized.height);
-          resizedContext.drawImage(canvas, 0, 0, resized.width, resized.height);
-          GifArtwork.writeFrame(encoder, resizedContext, frame.delay, gif.repeat);
-          await new Promise(resolve => setTimeout(resolve, 0));
-          if (version !== loadVersion) return;
-        }
-        encoder.finish();
-        saveBlob(new Blob([encoder.bytes()], { type: 'image/gif' }), outputName);
-        status.textContent = '';
-      } catch {
-        if (version === loadVersion) status.textContent = 'The GIF could not be created.';
+        const result = await FlagSize.fit(gifFlagSize, async (size) => {
+          const resized = Object.assign(document.createElement('canvas'), { width: size, height: size });
+          const resizedContext = resized.getContext('2d', { willReadFrequently: true });
+          resizedContext.imageSmoothingQuality = 'high';
+          const encoder = GifCodec.GIFEncoder();
+          let index = 0;
+          for (const frame of gif.frames()) {
+            status.textContent = `Creating ${size} × ${size} GIF (${++index}/${gif.frameCount})…`;
+            drawFlagFrame(context, frame.canvas, settings);
+            resizedContext.clearRect(0, 0, size, size);
+            resizedContext.drawImage(canvas, 0, 0, size, size);
+            GifArtwork.writeFrame(encoder, resizedContext, frame.delay, gif.repeat);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (version !== loadVersion) return null;
+          }
+          encoder.finish();
+          return new Blob([encoder.bytes()], { type: 'image/gif' });
+        });
+        if (!result || version !== loadVersion) return;
+        saveBlob(result.blob, outputName);
+        status.textContent = `Flag GIF · ${FlagSize.description(result)}`;
+      } catch (error) {
+        if (version === loadVersion) status.textContent = error.message || 'The GIF could not be created.';
       } finally {
         exporting = false;
         updateDownloads();
