@@ -114,7 +114,7 @@
   <main>
     <h1>Season 5 Banner and Flag</h1>
     <p>Choose one image or GIF to make matching NationStates banners and flags. GIFs use the first frame for the banner and keep the flag animated.</p>
-    <p><a href="./flag-crop.html">Fit a flag to 240 × 240</a></p>
+    <p><a href="./flag-crop.html">Fit a flag to 355 × 355</a></p>
     <label for="artwork">Artwork</label>
     <input id="artwork" type="file" accept="image/*">
     <p id="status" role="status"></p>
@@ -192,7 +192,7 @@
         </div>
       </section>
       <section>
-        <h2 id="flag-heading">Flag · 240 × 240</h2>
+        <h2 id="flag-heading">Flag · 355 × 355</h2>
         <canvas id="flag" class="preview" width="240" height="240" aria-label="Flag output preview"></canvas>
         <button class="download" id="save-flag" type="button" disabled>
           <span id="flag-download-label">Download flag PNG</span>
@@ -241,6 +241,7 @@
     const card = byId('card');
     const flag = byId('flag');
     const flagHeading = byId('flag-heading');
+    const pngFlagSize = 355;
     const gifFlagSize = 213;
     const banner = byId('banner');
     const saveFlag = byId('save-flag');
@@ -293,11 +294,13 @@
 
     function drawFlagFrame(context, image, settings) {
       const { x, y, width, height, tintProfile, flagStrength, fadeWidth, background } = settings;
-      context.clearRect(0, 0, flag.width, flag.height);
+      const scale = context.canvas.width / flag.width;
+      context.clearRect(0, 0, context.canvas.width, context.canvas.height);
       context.imageSmoothingQuality = 'high';
-      context.drawImage(image, x - cardLeft - flagLeft, y - flagTop, width, height);
+      context.drawImage(image, (x - cardLeft - flagLeft) * scale, (y - flagTop) * scale,
+        width * scale, height * scale);
       if (tintProfile && flagStrength > 0) RarityColors.tint(context, tintProfile, flagStrength);
-      if (background) blendFlagEdges(context, fadeWidth, background);
+      if (background) blendFlagEdges(context, fadeWidth * scale, background);
     }
 
     function drawPreviewFlag() {
@@ -416,7 +419,8 @@
       const disabled = placement.disabled || rarityMissing;
       saveFlag.disabled = disabled || exporting;
       saveBanner.disabled = disabled;
-      flagHeading.textContent = animation ? `Flag · ${gifFlagSize} × ${gifFlagSize}` : 'Flag · 240 × 240';
+      const flagSize = animation ? gifFlagSize : pngFlagSize;
+      flagHeading.textContent = `Flag · ${flagSize} × ${flagSize}`;
       flagDownloadLabel.textContent = animation ? 'Download flag GIF' : 'Download flag PNG';
       for (const caption of downloadCaptions) caption.hidden = !rarityMissing;
     }
@@ -525,6 +529,21 @@
       }, 'image/png');
     }
 
+    function downloadFlagPng() {
+      const canvas = Object.assign(document.createElement('canvas'), { width: pngFlagSize, height: pngFlagSize });
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      let background = null;
+      if (flagSettings.background) {
+        // The fade samples the rendered banner at the PNG's output resolution.
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(cardCanvas, flagLeft, flagTop, flag.width, flag.height,
+          0, 0, canvas.width, canvas.height);
+        background = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      }
+      drawFlagFrame(context, sourceImage, { ...flagSettings, background });
+      download(canvas, 'flag');
+    }
+
     async function downloadGif() {
       const { gif } = animation;
       const settings = flagSettings;
@@ -560,7 +579,7 @@
       }
     }
 
-    saveFlag.addEventListener('click', () => animation ? downloadGif() : download(flag, 'flag'));
+    saveFlag.addEventListener('click', () => animation ? downloadGif() : downloadFlagPng());
     saveBanner.addEventListener('click', () => download(banner, 'banner'));
     render();
   </script>

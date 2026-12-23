@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>240 × 240 Flag Fitter</title>
+  <title>355 × 355 Flag Fitter</title>
   <style>
     body {
       margin: 1.5rem auto;
@@ -28,14 +28,14 @@
 <body>
   <main>
     <a href="./index.html">Back to the banner and flag tool</a>
-    <h1>240 × 240 Flag Fitter</h1>
-    <p>Choose a flag to fit inside a 240 × 240 PNG with transparent padding.</p>
+    <h1>355 × 355 Flag Fitter</h1>
+    <p>Choose a flag to fit inside a 355 × 355 PNG with transparent padding.</p>
     <label for="artwork">Flag image</label>
     <input id="artwork" type="file" accept="image/*">
     <p id="status" role="status"></p>
     <div id="result" hidden>
-      <canvas id="preview" width="240" height="240" role="img" aria-label="Fitted flag preview"></canvas>
-      <a id="download" download>Download 240 × 240 PNG</a>
+      <canvas id="preview" width="355" height="355" role="img" aria-label="Fitted flag preview"></canvas>
+      <a id="download" download>Download 355 × 355 PNG</a>
     </div>
   </main>
   <script>
@@ -88,7 +88,7 @@
           return;
         }
         download.href = URL.createObjectURL(blob);
-        download.download = `${file.name.replace(/\.[^.]+$/, '') || 'flag'}-240x240.png`;
+        download.download = `${file.name.replace(/\.[^.]+$/, '') || 'flag'}-${preview.width}x${preview.height}.png`;
         result.hidden = false;
         status.textContent = '';
       }, 'image/png');
